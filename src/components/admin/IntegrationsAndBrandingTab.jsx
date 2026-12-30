@@ -142,7 +142,7 @@ export default function IntegrationsAndBrandingTab({ firm, activeIndustry }) {
             </span>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-            Supports upfront downpayments ($2,085.00 benchmark) plus automatic monthly installment schedules (35 × $285.00/mo) and signed Stripe webhooks (`/api/billing/webhook`).
+            Supports upfront downpayments ($2,085.00 benchmark) plus automatic monthly installment schedules (35 &times; $285.00/mo) and signed Stripe webhooks (<code className="font-mono">/api/billing/webhook</code>).
           </p>
           <div className="paper-subtle" style={{ padding: 12, fontSize: 12.5 }}>
             <div>
@@ -169,7 +169,7 @@ export default function IntegrationsAndBrandingTab({ firm, activeIndustry }) {
             </span>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-            Enforces verified opt-in filtering (`consentAttested == true`), RFC 8058 signed one-click unsubscribe headers (`/api/public/unsubscribe`), and CAN-SPAM footers on every send.
+            Enforces verified opt-in filtering (<code className="font-mono">consentAttested == true</code>), RFC 8058 signed one-click unsubscribe headers (<code className="font-mono">/api/public/unsubscribe</code>), and CAN-SPAM footers on every send.
           </p>
           <div className="paper-subtle" style={{ padding: 12, fontSize: 12.5 }}>
             <div>

@@ -6,11 +6,11 @@ export default function TopNav({ activeView, onNavigate }) {
   const { user, handleSignIn, handleSignOut, firms, salesOrders, conciergeTasks } = usePlatform();
 
   const navItems = [
-    { id: 'landing', label: 'Editions & Overview', icon: Layers },
+    { id: 'landing', label: 'Editions', icon: Layers },
     { id: 'sales-order', label: 'Sales Orders', icon: FileSignature, count: salesOrders.length || null },
-    { id: 'admin', label: 'Administrative Center', icon: Building2, count: firms.length || null },
+    { id: 'admin', label: 'Admin Center', icon: Building2, count: firms.length || null },
     { id: 'concierge', label: 'Concierge Desk', icon: Sparkles, count: conciergeTasks.filter((t) => t.status !== 'completed').length || null },
-    { id: 'playbook', label: 'Business Playbook', icon: BookOpen },
+    { id: 'playbook', label: 'Playbook & Kit', icon: BookOpen },
   ];
 
   return (

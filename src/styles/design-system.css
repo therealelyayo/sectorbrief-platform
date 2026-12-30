@@ -123,8 +123,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  height: 66px;
+  gap: 12px;
+  height: 64px;
 }
 
 .brand-mark {
@@ -135,16 +135,17 @@ button {
   border: none;
   padding: 0;
   text-align: left;
+  flex-shrink: 0;
 }
 
 .brand-monogram {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-sm);
   background: var(--brand-emerald);
   color: var(--ink-on-accent);
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 21px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -152,16 +153,16 @@ button {
 
 .brand-title {
   font-family: var(--font-serif);
-  font-size: 23px;
+  font-size: 22px;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
   line-height: 1;
 }
 
 .brand-sub {
-  font-size: 11px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
   margin-top: 2px;
 }
@@ -169,16 +170,16 @@ button {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
-  overflow-x: auto;
+  gap: 2px;
+  flex-wrap: nowrap;
 }
 
 .nav-link {
   background: none;
   border: none;
-  padding: 8px 12px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-secondary);
   white-space: nowrap;
