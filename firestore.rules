@@ -1,0 +1,514 @@
+rules_version = '2';
+
+// Assumed Data Model (Database: sectorbrief-db):
+// - Collection firms/{firmId}: ownerId (string, immutable, <=128), name (string, 1..160), slug (string, immutable, 1..80, ^[a-z0-9-]+$), industryId (string, 1..64), customIndustryName (string, <=100), tagline (string, <=240), websiteUrl (optional http(s) URL <=300), phone (string, <=40), address (string, <=240), accentColor (optional #RRGGBB), cadence (enum: bi-weekly|monthly|custom), sendDay (string, <=32), sendTime (string, <=32), serviceOfferings (list, <=20), contentManagementActive (bool), antiSpamAttested (bool), signupHeading (string, <=160), signupDescription (string, <=400), createdAt (string, immutable, <=40), updatedAt (string, <=40)
+// - Collection firmSlugs/{slug}: Atomic global slug reservation paired with /firms/{firmId}: ownerId (string, immutable, <=128), firmId (string, immutable, <=128), createdAt (string, immutable, <=40)
+// - Collection industries/{industryId}: ownerId (string, immutable, <=128), slug (string, immutable, 1..64), name (string, 1..120), tagline (string, <=240), baseAnnualPrice (number, 0..100000), contentMgmtMonthly (number, 0..10000), accentColor (optional #RRGGBB), complianceBadge (string, <=120), categories (list, <=100), serviceOfferings (list, <=20), createdAt (string, immutable, <=40)
+// - Collection salesOrders/{orderId}: ownerId (string, immutable, <=128), orderNumber (string, immutable, 1..32), firmId (owned firmId or '', immutable), clientName (string, 1..160), clientAddress (string, <=240), industryId (string, 1..64), editionLabel (string, <=120), termYears (int, 1..5), year1Price..perPayment (numbers >=0), billingFrequency (string, <=32), paymentsLeft (int, 0..120), startDate/endDate/firstDueDate (string, <=32), yearEndIncentive (bool), bonusMonths (int, 0..12), salesRepName (string, <=120), salesRepEmail (optional valid email), salesRepPhone (string, <=40), status (enum: draft|sent|accepted|active; server Admin SDK transitions to active), agreementPhrase/acceptedBy/acceptedAt (strings, immutable from client), createdAt (string, immutable), updatedAt (string)
+// - Collection articles/{articleId}: ownerId (string, immutable), firmId (owned firmId or 'default-firm', immutable), industryId (string, 1..64), title (string, 1..200), subtitle (string, <=280), category (string, 1..100), articleType (enum: General|Target|Trigger|Custom|Banner), summary (string, <=500), body (string, 1..12000), linkUrl (optional http(s) URL <=300), tags (list, <=10), createdAt (string, immutable), updatedAt (string)
+// - Collection newsletters/{newsletterId}: ownerId (string, immutable), firmId (owned firmId or 'default-firm', immutable), industryId (string, 1..64), title (string, 1..200), subjectLine (string, <=200), cadence (enum), scheduledFor (string, <=40), status (enum: draft|in_concierge_review|approved|scheduled|sent), articleIds (list, <=12), bannerHeadline (string, <=200), bannerCta (string, <=80), bannerLinkUrl (optional http(s) URL <=300), conciergeNotes (string, <=1500), recipientCount (int 0..1000000), openRate/clickRate (numbers 0..100), createdAt (string, immutable), updatedAt (string)
+// - Collection contacts/{contactId}: ownerId (string, immutable), firmId (owned firmId or 'default-firm', immutable), email (valid email <=180, immutable), firstName (string, <=80), lastName (string, <=80), company (string, <=140), segmentType (enum: client|prospect|referral_source), tags (list, <=12), customFieldLabel (string, <=80), customFieldValue (string, <=120), source (enum: manual|csv_import|signup_form, immutable; client only creates manual|csv_import), consentAttested (bool, must be true, immutable), status (enum: subscribed|unsubscribed), createdAt (string, immutable)
+// - Collection campaigns/{campaignId}: ownerId (string, immutable), firmId (owned firmId or 'default-firm', immutable), industryId (string, 1..64), category (string, 1..80), subject (string, 1..200), preheader (string, <=240), body (string, 1..10000), targetTags (list, <=10), customFieldFilter (string, <=120), recipientCount/opens/clicks (int 0..1000000), status (enum: draft|scheduled|sent), scheduledFor (string, <=40), createdAt (string, immutable)
+// - Collection socialPosts/{postId}: ownerId (string, immutable), firmId (owned firmId or 'default-firm', immutable), articleId (string, <=128), articleTitle (string, 1..200), platform (enum: linkedin|facebook|x), caption (string, 1..2000), linkUrl (optional http(s) URL <=300), scheduledFor (string, <=40), status (enum: scheduled|published), clicks (int 0..10000000, monotonic), impressions (int 0..100000000, monotonic), createdAt (string, immutable)
+// - Collection conciergeTasks/{taskId}: ownerId (string, immutable), firmId (owned firmId or '', immutable), firmName (string, 1..160), industryId (string, <=64), taskType (enum: edition_curation|onboarding_setup|support_ticket), title (string, 1..200), description (string, <=2000), priority (enum: normal|high), status (enum: queued|in_review|completed), assignedEditor (string, <=100), notes (string, <=2000), createdAt (string, immutable), updatedAt (string)
+// - Collection publicSignups/{signupId}: Server-owned audit log written exclusively by backend Admin SDK via POST /api/public/subscribe.
+// - Collection billingEvents/{eventId}: Server-owned Stripe Checkout, webhook, and sandbox downpayment receipts written exclusively by backend Admin SDK.
+// - Collection deliveryLogs/{logId}: Server-owned Resend, SMTP, and preflight email dispatch logs written exclusively by backend Admin SDK.
+//
+// Access Matrix:
+// - firms -> get, list: owner only; create: owner only atomically paired with unique /firmSlugs/{slug}; update: owner only with ownerId, createdAt, slug immutable; delete: owner only atomically paired with deleting /firmSlugs/{slug}.
+// - firmSlugs -> get: owner only; list, update: false; create: owner only atomically paired with /firms/{firmId} (global slug uniqueness); delete: owner only when paired /firms/{firmId} is deleted.
+// - industries, articles, newsletters, contacts, campaigns, socialPosts, conciergeTasks -> get, list: owner only; create: owner only + schema validator + owned firmId verification; update: owner only + schema validator + immutable fields unchanged; delete: owner only.
+// - salesOrders -> get, list: owner only; create: owner only with status in ['draft','sent'] and empty acceptance fields; update/delete: owner only while resource.data.status in ['draft','sent'] (both 'accepted' and 'active' orders locked against client mutation/deletion).
+// - publicSignups, billingEvents, deliveryLogs -> get, list: owner only; create, update, delete: false (server Admin SDK only).
+// - All other paths -> denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isIncomingOwner() {
+      return isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStringBounds(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 180
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidSlug(slug, maxLen) {
+      return slug is string
+        && slug.size() >= 1
+        && slug.size() <= maxLen
+        && slug.matches("^[a-z0-9-]+$");
+    }
+
+    function isOptionalHttpUrl(val, maxLen) {
+      return val is string
+        && (val == '' || (val.size() <= maxLen && (val.matches("^https://.*") || val.matches("^http://.*"))));
+    }
+
+    function isOptionalHexColor(val) {
+      return val is string
+        && (val == '' || val.matches("^#[0-9a-fA-F]{6}$"));
+    }
+
+    function isValidDocId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches("^[a-zA-Z0-9_-]+$");
+    }
+
+    function isOwnedFirmOrFallback(firmId) {
+      return firmId == ''
+        || firmId == 'default-firm'
+        || (isValidDocId(firmId)
+          && existsAfter(/databases/$(database)/documents/firms/$(firmId))
+          && getAfter(/databases/$(database)/documents/firms/$(firmId)).data.ownerId == request.auth.uid);
+    }
+
+    function isValidFirmSlug(data) {
+      return data.keys().hasAll(['ownerId', 'firmId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'firmId', 'createdAt'])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isValidDocId(data.firmId)
+        && data.firmId != 'default-firm'
+        && isStringBounds(data.createdAt, 1, 40);
+    }
+
+    function isValidFirm(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'slug', 'industryId', 'customIndustryName', 'tagline',
+          'websiteUrl', 'phone', 'address', 'accentColor', 'cadence', 'sendDay',
+          'sendTime', 'serviceOfferings', 'contentManagementActive', 'antiSpamAttested',
+          'signupHeading', 'signupDescription', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'slug', 'industryId', 'customIndustryName', 'tagline',
+          'websiteUrl', 'phone', 'address', 'accentColor', 'cadence', 'sendDay',
+          'sendTime', 'serviceOfferings', 'contentManagementActive', 'antiSpamAttested',
+          'signupHeading', 'signupDescription', 'createdAt', 'updatedAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.name, 1, 160)
+        && isValidSlug(data.slug, 80)
+        && isStringBounds(data.industryId, 1, 64)
+        && isStringBounds(data.customIndustryName, 0, 100)
+        && isStringBounds(data.tagline, 0, 240)
+        && isOptionalHttpUrl(data.websiteUrl, 300)
+        && isStringBounds(data.phone, 0, 40)
+        && isStringBounds(data.address, 0, 240)
+        && isOptionalHexColor(data.accentColor)
+        && data.cadence in ['bi-weekly', 'monthly', 'custom']
+        && isStringBounds(data.sendDay, 0, 32)
+        && isStringBounds(data.sendTime, 0, 32)
+        && data.serviceOfferings is list && data.serviceOfferings.size() <= 20
+        && data.contentManagementActive is bool
+        && data.antiSpamAttested is bool
+        && isStringBounds(data.signupHeading, 0, 160)
+        && isStringBounds(data.signupDescription, 0, 400)
+        && isStringBounds(data.createdAt, 1, 40)
+        && isStringBounds(data.updatedAt, 1, 40);
+    }
+
+    function isValidIndustry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'name', 'tagline', 'baseAnnualPrice', 'contentMgmtMonthly',
+          'accentColor', 'complianceBadge', 'categories', 'serviceOfferings', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'slug', 'name', 'tagline', 'baseAnnualPrice', 'contentMgmtMonthly',
+          'accentColor', 'complianceBadge', 'categories', 'serviceOfferings', 'createdAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isValidSlug(data.slug, 64)
+        && isStringBounds(data.name, 1, 120)
+        && isStringBounds(data.tagline, 0, 240)
+        && isNonNegNumber(data.baseAnnualPrice, 100000)
+        && isNonNegNumber(data.contentMgmtMonthly, 10000)
+        && isOptionalHexColor(data.accentColor)
+        && isStringBounds(data.complianceBadge, 0, 120)
+        && data.categories is list && data.categories.size() <= 100
+        && data.serviceOfferings is list && data.serviceOfferings.size() <= 20
+        && isStringBounds(data.createdAt, 1, 40);
+    }
+
+    function isValidSalesOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'orderNumber', 'firmId', 'clientName', 'clientAddress', 'industryId',
+          'editionLabel', 'termYears', 'year1Price', 'year2Price', 'year3Price', 'coreTotal',
+          'includeContentManagement', 'contentMgmtTotal', 'contractTotal', 'downpayment',
+          'balance', 'billingFrequency', 'paymentsLeft', 'perPayment', 'startDate', 'endDate',
+          'firstDueDate', 'yearEndIncentive', 'bonusMonths', 'salesRepName', 'salesRepEmail',
+          'salesRepPhone', 'status', 'agreementPhrase', 'acceptedBy', 'acceptedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderNumber', 'firmId', 'clientName', 'clientAddress', 'industryId',
+          'editionLabel', 'termYears', 'year1Price', 'year2Price', 'year3Price', 'coreTotal',
+          'includeContentManagement', 'contentMgmtTotal', 'contractTotal', 'downpayment',
+          'balance', 'billingFrequency', 'paymentsLeft', 'perPayment', 'startDate', 'endDate',
+          'firstDueDate', 'yearEndIncentive', 'bonusMonths', 'salesRepName', 'salesRepEmail',
+          'salesRepPhone', 'status', 'agreementPhrase', 'acceptedBy', 'acceptedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.orderNumber, 1, 32)
+        && isStringBounds(data.firmId, 0, 128)
+        && isStringBounds(data.clientName, 1, 160)
+        && isStringBounds(data.clientAddress, 0, 240)
+        && isStringBounds(data.industryId, 1, 64)
+        && isStringBounds(data.editionLabel, 0, 120)
+        && data.termYears is int && data.termYears >= 1 && data.termYears <= 5
+        && isNonNegNumber(data.year1Price, 250000)
+        && isNonNegNumber(data.year2Price, 250000)
+        && isNonNegNumber(data.year3Price, 250000)
+        && isNonNegNumber(data.coreTotal, 1000000)
+        && data.includeContentManagement is bool
+        && isNonNegNumber(data.contentMgmtTotal, 250000)
+        && isNonNegNumber(data.contractTotal, 1250000)
+        && isNonNegNumber(data.downpayment, 1250000)
+        && isNonNegNumber(data.balance, 1250000)
+        && isStringBounds(data.billingFrequency, 1, 32)
+        && isNonNegInt(data.paymentsLeft, 120)
+        && isNonNegNumber(data.perPayment, 250000)
+        && isStringBounds(data.startDate, 0, 32)
+        && isStringBounds(data.endDate, 0, 32)
+        && isStringBounds(data.firstDueDate, 0, 32)
+        && data.yearEndIncentive is bool
+        && isNonNegInt(data.bonusMonths, 12)
+        && isStringBounds(data.salesRepName, 0, 120)
+        && (data.salesRepEmail == '' || isValidEmail(data.salesRepEmail))
+        && isStringBounds(data.salesRepPhone, 0, 40)
+        && data.status in ['draft', 'sent', 'accepted', 'active']
+        && isStringBounds(data.agreementPhrase, 0, 64)
+        && isStringBounds(data.acceptedBy, 0, 160)
+        && isStringBounds(data.acceptedAt, 0, 40)
+        && isStringBounds(data.createdAt, 1, 40)
+        && isStringBounds(data.updatedAt, 1, 40);
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'industryId', 'title', 'subtitle', 'category',
+          'articleType', 'summary', 'body', 'linkUrl', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'industryId', 'title', 'subtitle', 'category',
+          'articleType', 'summary', 'body', 'linkUrl', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 0, 128)
+        && isStringBounds(data.industryId, 1, 64)
+        && isStringBounds(data.title, 1, 200)
+        && isStringBounds(data.subtitle, 0, 280)
+        && isStringBounds(data.category, 1, 100)
+        && data.articleType in ['General', 'Target', 'Trigger', 'Custom', 'Banner']
+        && isStringBounds(data.summary, 0, 500)
+        && isStringBounds(data.body, 1, 12000)
+        && isOptionalHttpUrl(data.linkUrl, 300)
+        && data.tags is list && data.tags.size() <= 10
+        && isStringBounds(data.createdAt, 1, 40)
+        && isStringBounds(data.updatedAt, 1, 40);
+    }
+
+    function isValidNewsletter(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'industryId', 'title', 'subjectLine', 'cadence',
+          'scheduledFor', 'status', 'articleIds', 'bannerHeadline', 'bannerCta',
+          'bannerLinkUrl', 'conciergeNotes', 'recipientCount', 'openRate', 'clickRate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'industryId', 'title', 'subjectLine', 'cadence',
+          'scheduledFor', 'status', 'articleIds', 'bannerHeadline', 'bannerCta',
+          'bannerLinkUrl', 'conciergeNotes', 'recipientCount', 'openRate', 'clickRate',
+          'createdAt', 'updatedAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 1, 128)
+        && isStringBounds(data.industryId, 1, 64)
+        && isStringBounds(data.title, 1, 200)
+        && isStringBounds(data.subjectLine, 0, 200)
+        && data.cadence in ['bi-weekly', 'monthly', 'custom']
+        && isStringBounds(data.scheduledFor, 0, 40)
+        && data.status in ['draft', 'in_concierge_review', 'approved', 'scheduled', 'sent']
+        && data.articleIds is list && data.articleIds.size() <= 12
+        && isStringBounds(data.bannerHeadline, 0, 200)
+        && isStringBounds(data.bannerCta, 0, 80)
+        && isOptionalHttpUrl(data.bannerLinkUrl, 300)
+        && isStringBounds(data.conciergeNotes, 0, 1500)
+        && isNonNegInt(data.recipientCount, 1000000)
+        && isNonNegNumber(data.openRate, 100)
+        && isNonNegNumber(data.clickRate, 100)
+        && isStringBounds(data.createdAt, 1, 40)
+        && isStringBounds(data.updatedAt, 1, 40);
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'email', 'firstName', 'lastName', 'company',
+          'segmentType', 'tags', 'customFieldLabel', 'customFieldValue',
+          'source', 'consentAttested', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'email', 'firstName', 'lastName', 'company',
+          'segmentType', 'tags', 'customFieldLabel', 'customFieldValue',
+          'source', 'consentAttested', 'status', 'createdAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 1, 128)
+        && isValidEmail(data.email)
+        && isStringBounds(data.firstName, 0, 80)
+        && isStringBounds(data.lastName, 0, 80)
+        && isStringBounds(data.company, 0, 140)
+        && data.segmentType in ['client', 'prospect', 'referral_source']
+        && data.tags is list && data.tags.size() <= 12
+        && isStringBounds(data.customFieldLabel, 0, 80)
+        && isStringBounds(data.customFieldValue, 0, 120)
+        && data.source in ['manual', 'csv_import', 'signup_form']
+        && data.consentAttested == true
+        && data.status in ['subscribed', 'unsubscribed']
+        && isStringBounds(data.createdAt, 1, 40);
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'industryId', 'category', 'subject', 'preheader',
+          'body', 'targetTags', 'customFieldFilter', 'recipientCount', 'status',
+          'scheduledFor', 'opens', 'clicks', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'industryId', 'category', 'subject', 'preheader',
+          'body', 'targetTags', 'customFieldFilter', 'recipientCount', 'status',
+          'scheduledFor', 'opens', 'clicks', 'createdAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 1, 128)
+        && isStringBounds(data.industryId, 1, 64)
+        && isStringBounds(data.category, 1, 80)
+        && isStringBounds(data.subject, 1, 200)
+        && isStringBounds(data.preheader, 0, 240)
+        && isStringBounds(data.body, 1, 10000)
+        && data.targetTags is list && data.targetTags.size() <= 10
+        && isStringBounds(data.customFieldFilter, 0, 120)
+        && isNonNegInt(data.recipientCount, 1000000)
+        && data.status in ['draft', 'scheduled', 'sent']
+        && isStringBounds(data.scheduledFor, 0, 40)
+        && isNonNegInt(data.opens, 1000000)
+        && isNonNegInt(data.clicks, 1000000)
+        && isStringBounds(data.createdAt, 1, 40);
+    }
+
+    function isValidSocialPost(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'articleId', 'articleTitle', 'platform', 'caption',
+          'linkUrl', 'scheduledFor', 'status', 'clicks', 'impressions', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'articleId', 'articleTitle', 'platform', 'caption',
+          'linkUrl', 'scheduledFor', 'status', 'clicks', 'impressions', 'createdAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 1, 128)
+        && isStringBounds(data.articleId, 0, 128)
+        && isStringBounds(data.articleTitle, 1, 200)
+        && data.platform in ['linkedin', 'facebook', 'x']
+        && isStringBounds(data.caption, 1, 2000)
+        && isOptionalHttpUrl(data.linkUrl, 300)
+        && isStringBounds(data.scheduledFor, 0, 40)
+        && data.status in ['scheduled', 'published']
+        && isNonNegInt(data.clicks, 10000000)
+        && isNonNegInt(data.impressions, 100000000)
+        && isStringBounds(data.createdAt, 1, 40);
+    }
+
+    function isValidConciergeTask(data) {
+      return data.keys().hasAll([
+          'ownerId', 'firmId', 'firmName', 'industryId', 'taskType', 'title',
+          'description', 'priority', 'status', 'assignedEditor', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firmId', 'firmName', 'industryId', 'taskType', 'title',
+          'description', 'priority', 'status', 'assignedEditor', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isStringBounds(data.ownerId, 1, 128)
+        && isStringBounds(data.firmId, 0, 128)
+        && isStringBounds(data.firmName, 1, 160)
+        && isStringBounds(data.industryId, 0, 64)
+        && data.taskType in ['edition_curation', 'onboarding_setup', 'support_ticket']
+        && isStringBounds(data.title, 1, 200)
+        && isStringBounds(data.description, 0, 2000)
+        && data.priority in ['normal', 'high']
+        && data.status in ['queued', 'in_review', 'completed']
+        && isStringBounds(data.assignedEditor, 0, 100)
+        && isStringBounds(data.notes, 0, 2000)
+        && isStringBounds(data.createdAt, 1, 40)
+        && isStringBounds(data.updatedAt, 1, 40);
+    }
+
+    match /firms/{firmId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidDocId(firmId)
+        && firmId != 'default-firm'
+        && isValidFirm(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/firmSlugs/$(request.resource.data.slug))
+        && getAfter(/databases/$(database)/documents/firmSlugs/$(request.resource.data.slug)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/firmSlugs/$(request.resource.data.slug)).data.firmId == firmId;
+      allow update: if isDocOwner()
+        && isValidFirm(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'slug']);
+      allow delete: if isDocOwner()
+        && !existsAfter(/databases/$(database)/documents/firmSlugs/$(resource.data.slug));
+    }
+
+    match /firmSlugs/{slug} {
+      allow get: if isDocOwner();
+      allow list, update: if false;
+      allow create: if isIncomingOwner()
+        && isValidSlug(slug, 80)
+        && isValidFirmSlug(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/firms/$(request.resource.data.firmId))
+        && getAfter(/databases/$(database)/documents/firms/$(request.resource.data.firmId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/firms/$(request.resource.data.firmId)).data.slug == slug;
+      allow delete: if isDocOwner()
+        && !existsAfter(/databases/$(database)/documents/firms/$(resource.data.firmId));
+    }
+
+    match /industries/{industryId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner() && isValidIndustry(request.resource.data);
+      allow update: if isDocOwner() && isValidIndustry(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'slug']);
+      allow delete: if isDocOwner();
+    }
+
+    match /salesOrders/{orderId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidSalesOrder(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId)
+        && request.resource.data.status in ['draft', 'sent']
+        && request.resource.data.agreementPhrase == ''
+        && request.resource.data.acceptedBy == ''
+        && request.resource.data.acceptedAt == '';
+      allow update: if isDocOwner()
+        && resource.data.status in ['draft', 'sent']
+        && request.resource.data.status in ['draft', 'sent']
+        && isValidSalesOrder(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId', 'orderNumber', 'agreementPhrase', 'acceptedBy', 'acceptedAt']);
+      allow delete: if isDocOwner() && resource.data.status in ['draft', 'sent'];
+    }
+
+    match /articles/{articleId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidArticle(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId);
+      allow update: if isDocOwner() && isValidArticle(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId']);
+      allow delete: if isDocOwner();
+    }
+
+    match /newsletters/{newsletterId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidNewsletter(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId);
+      allow update: if isDocOwner() && isValidNewsletter(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId']);
+      allow delete: if isDocOwner();
+    }
+
+    match /contacts/{contactId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidContact(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId)
+        && request.resource.data.source in ['manual', 'csv_import'];
+      allow update: if isDocOwner() && isValidContact(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId', 'email', 'source', 'consentAttested']);
+      allow delete: if isDocOwner();
+    }
+
+    match /campaigns/{campaignId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidCampaign(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId);
+      allow update: if isDocOwner() && isValidCampaign(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId']);
+      allow delete: if isDocOwner();
+    }
+
+    match /socialPosts/{postId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidSocialPost(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId);
+      allow update: if isDocOwner() && isValidSocialPost(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId'])
+        && request.resource.data.clicks >= resource.data.clicks
+        && request.resource.data.impressions >= resource.data.impressions;
+      allow delete: if isDocOwner();
+    }
+
+    match /conciergeTasks/{taskId} {
+      allow get, list: if isDocOwner();
+      allow create: if isIncomingOwner()
+        && isValidConciergeTask(request.resource.data)
+        && isOwnedFirmOrFallback(request.resource.data.firmId);
+      allow update: if isDocOwner() && isValidConciergeTask(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'firmId']);
+      allow delete: if isDocOwner();
+    }
+
+    match /publicSignups/{signupId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /billingEvents/{eventId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /deliveryLogs/{logId} {
+      allow get, list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

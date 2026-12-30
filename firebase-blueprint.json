@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "Firm": {
+      "title": "Firm Workspace",
+      "description": "Multi-industry client firm subscribed to an edition of SectorBrief.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "slug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "customIndustryName": { "type": "string", "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "websiteUrl": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 240 },
+        "accentColor": { "type": "string", "maxLength": 16 },
+        "cadence": { "type": "string", "enum": ["bi-weekly", "monthly", "custom"] },
+        "sendDay": { "type": "string", "maxLength": 32 },
+        "sendTime": { "type": "string", "maxLength": 32 },
+        "serviceOfferings": { "type": "array", "items": { "type": "string" } },
+        "contentManagementActive": { "type": "boolean" },
+        "antiSpamAttested": { "type": "boolean" },
+        "signupHeading": { "type": "string", "maxLength": 160 },
+        "signupDescription": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "name", "slug", "industryId", "cadence", "antiSpamAttested", "createdAt"]
+    },
+    "CustomIndustry": {
+      "title": "Custom Industry Edition",
+      "description": "User-defined vertical edition extending the multi-industry catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "baseAnnualPrice": { "type": "number" },
+        "contentMgmtMonthly": { "type": "number" },
+        "accentColor": { "type": "string", "maxLength": 16 },
+        "complianceBadge": { "type": "string", "maxLength": 120 },
+        "categories": { "type": "array", "items": { "type": "string" } },
+        "serviceOfferings": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "slug", "name", "baseAnnualPrice", "contentMgmtMonthly", "createdAt"]
+    },
+    "SalesOrder": {
+      "title": "Sales Order & Multi-Year Agreement",
+      "description": "Client contract with tiered multi-year pricing, downpayment, monthly installments, add-on service, and digital agreement.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "clientAddress": { "type": "string", "maxLength": 240 },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "editionLabel": { "type": "string", "maxLength": 120 },
+        "termYears": { "type": "number" },
+        "year1Price": { "type": "number" },
+        "year2Price": { "type": "number" },
+        "year3Price": { "type": "number" },
+        "coreTotal": { "type": "number" },
+        "includeContentManagement": { "type": "boolean" },
+        "contentMgmtTotal": { "type": "number" },
+        "contractTotal": { "type": "number" },
+        "downpayment": { "type": "number" },
+        "balance": { "type": "number" },
+        "billingFrequency": { "type": "string", "maxLength": 32 },
+        "paymentsLeft": { "type": "number" },
+        "perPayment": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "firstDueDate": { "type": "string", "maxLength": 32 },
+        "yearEndIncentive": { "type": "boolean" },
+        "bonusMonths": { "type": "number" },
+        "salesRepName": { "type": "string", "maxLength": 120 },
+        "salesRepEmail": { "type": "string", "maxLength": 160 },
+        "salesRepPhone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["draft", "sent", "accepted", "active"] },
+        "agreementPhrase": { "type": "string", "maxLength": 64 },
+        "acceptedBy": { "type": "string", "maxLength": 160 },
+        "acceptedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "orderNumber", "clientName", "industryId", "termYears", "contractTotal", "downpayment", "balance", "paymentsLeft", "perPayment", "status", "createdAt"]
+    },
+    "Article": {
+      "title": "Custom or Personalized Article",
+      "description": "Editable content library article or custom firm article/banner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 280 },
+        "category": { "type": "string", "maxLength": 100 },
+        "articleType": { "type": "string", "enum": ["General", "Target", "Trigger", "Custom", "Banner"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "body": { "type": "string", "maxLength": 12000 },
+        "linkUrl": { "type": "string", "maxLength": 300 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "industryId", "title", "category", "articleType", "body", "createdAt"]
+    },
+    "Newsletter": {
+      "title": "Newsletter Edition",
+      "description": "Scheduled, concierge-reviewed, or sent newsletter edition.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subjectLine": { "type": "string", "maxLength": 200 },
+        "cadence": { "type": "string", "enum": ["bi-weekly", "monthly", "custom"] },
+        "scheduledFor": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["draft", "in_concierge_review", "approved", "scheduled", "sent"] },
+        "articleIds": { "type": "array", "items": { "type": "string" } },
+        "bannerHeadline": { "type": "string", "maxLength": 200 },
+        "bannerCta": { "type": "string", "maxLength": 80 },
+        "bannerLinkUrl": { "type": "string", "maxLength": 300 },
+        "conciergeNotes": { "type": "string", "maxLength": 1500 },
+        "recipientCount": { "type": "number" },
+        "openRate": { "type": "number" },
+        "clickRate": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "industryId", "title", "status", "articleIds", "createdAt"]
+    },
+    "Contact": {
+      "title": "Member Contact",
+      "description": "Client, prospect, or referral source subscriber with tags, custom fields, and opt-in compliance.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 180 },
+        "firstName": { "type": "string", "maxLength": 80 },
+        "lastName": { "type": "string", "maxLength": 80 },
+        "company": { "type": "string", "maxLength": 140 },
+        "segmentType": { "type": "string", "enum": ["client", "prospect", "referral_source"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "customFieldLabel": { "type": "string", "maxLength": 80 },
+        "customFieldValue": { "type": "string", "maxLength": 120 },
+        "source": { "type": "string", "enum": ["manual", "csv_import", "signup_form"] },
+        "consentAttested": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["subscribed", "unsubscribed"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "email", "segmentType", "source", "consentAttested", "status", "createdAt"]
+    },
+    "OnTargetCampaign": {
+      "title": "OnTarget Email Campaign",
+      "description": "Targeted ad-hoc broadcast email filtered by tags or custom fields.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "preheader": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 10000 },
+        "targetTags": { "type": "array", "items": { "type": "string" } },
+        "customFieldFilter": { "type": "string", "maxLength": 120 },
+        "recipientCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "sent"] },
+        "scheduledFor": { "type": "string", "maxLength": 40 },
+        "opens": { "type": "number" },
+        "clicks": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "industryId", "category", "subject", "body", "status", "createdAt"]
+    },
+    "SocialPost": {
+      "title": "Social Share & Engagement Record",
+      "description": "Scheduled or published social post for an article with per-platform click engagement tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "articleId": { "type": "string", "maxLength": 128 },
+        "articleTitle": { "type": "string", "maxLength": 200 },
+        "platform": { "type": "string", "enum": ["linkedin", "facebook", "x"] },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "linkUrl": { "type": "string", "maxLength": 300 },
+        "scheduledFor": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["scheduled", "published"] },
+        "clicks": { "type": "number" },
+        "impressions": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "articleTitle", "platform", "caption", "status", "createdAt"]
+    },
+    "ConciergeTask": {
+      "title": "Concierge Curation & Support Task",
+      "description": "Managed content curation review, onboarding setup milestone, or unlimited customer support ticket.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "firmName": { "type": "string", "maxLength": 160 },
+        "industryId": { "type": "string", "maxLength": 64 },
+        "taskType": { "type": "string", "enum": ["edition_curation", "onboarding_setup", "support_ticket"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "status": { "type": "string", "enum": ["queued", "in_review", "completed"] },
+        "assignedEditor": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmName", "taskType", "title", "status", "createdAt"]
+    },
+    "PublicSignupLog": {
+      "title": "Public Embeddable Form Signup Audit",
+      "description": "Server-owned record created by backend Admin SDK when a visitor subscribes via a firm's embedded newsletter sign-up form.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "firmSlug": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 180 },
+        "firstName": { "type": "string", "maxLength": 80 },
+        "company": { "type": "string", "maxLength": 140 },
+        "sourceChannel": { "type": "string", "maxLength": 64 },
+        "consentAttested": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "email", "consentAttested", "createdAt"]
+    },
+    "FirmSlug": {
+      "title": "Global Firm Slug Reservation",
+      "description": "Atomic unique reservation mapping a public firm newsletter slug to its owning firmId.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "createdAt"]
+    },
+    "BillingEvent": {
+      "title": "Stripe / Sandbox Billing Event",
+      "description": "Server-owned invoice, checkout session, and webhook payment record written exclusively by Admin SDK.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "invoiceNumber": { "type": "string", "maxLength": 64 },
+        "mode": { "type": "string", "enum": ["live", "sandbox"] },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "downpaymentAmount": { "type": "number" },
+        "recurringAmount": { "type": "number" },
+        "paymentsLeft": { "type": "number" },
+        "contractTotal": { "type": "number" },
+        "stripeSessionId": { "type": "string", "maxLength": 160 },
+        "checkoutUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "orderId", "invoiceNumber", "mode", "status", "createdAt"]
+    },
+    "DeliveryLog": {
+      "title": "Email Dispatch Audit Log",
+      "description": "Server-owned delivery receipt recording Resend, SMTP, or Preflight Sandbox newsletter and OnTarget dispatches.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "firmId": { "type": "string", "maxLength": 128 },
+        "firmName": { "type": "string", "maxLength": 160 },
+        "kind": { "type": "string", "enum": ["newsletter", "ontarget"] },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "provider": { "type": "string", "enum": ["resend", "smtp", "sandbox"] },
+        "recipientCount": { "type": "number" },
+        "suppressedCount": { "type": "number" },
+        "errorCount": { "type": "number" },
+        "sampleRecipient": { "type": "string", "maxLength": 180 },
+        "status": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "firmId", "kind", "subject", "provider", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/firms/{firmId}": {
+      "schema": "Firm",
+      "description": "Multi-industry client firm workspaces owned by the authenticated user."
+    },
+    "/firmSlugs/{slug}": {
+      "schema": "FirmSlug",
+      "description": "Global unique slug reservations atomically paired with /firms/{firmId} to prevent cross-tenant slug hijacking."
+    },
+    "/industries/{industryId}": {
+      "schema": "CustomIndustry",
+      "description": "Custom vertical editions created by the authenticated user."
+    },
+    "/salesOrders/{orderId}": {
+      "schema": "SalesOrder",
+      "description": "Multi-year client sales orders, tiered pricing, add-ons, and I Agree acceptances."
+    },
+    "/articles/{articleId}": {
+      "schema": "Article",
+      "description": "Custom or edited firm articles and promotional website-linked banners."
+    },
+    "/newsletters/{newsletterId}": {
+      "schema": "Newsletter",
+      "description": "Scheduled, concierge-reviewed, and sent newsletter editions."
+    },
+    "/contacts/{contactId}": {
+      "schema": "Contact",
+      "description": "Unlimited firm contacts (clients, prospects, referral sources) with tags, custom fields, and opt-in compliance."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "OnTargetCampaign",
+      "description": "Unlimited OnTarget email broadcasts filtered by tags and custom fields."
+    },
+    "/socialPosts/{postId}": {
+      "schema": "SocialPost",
+      "description": "Scheduled and published social posts with per-article, per-platform engagement metrics."
+    },
+    "/conciergeTasks/{taskId}": {
+      "schema": "ConciergeTask",
+      "description": "Concierge content management reviews, onboarding tasks, and unlimited support tickets."
+    },
+    "/publicSignups/{signupId}": {
+      "schema": "PublicSignupLog",
+      "description": "Server-owned audit log of public website sign-up form submissions (written only via Admin SDK)."
+    },
+    "/billingEvents/{eventId}": {
+      "schema": "BillingEvent",
+      "description": "Server-owned Stripe Checkout, webhook, and sandbox downpayment billing receipts (written only via Admin SDK)."
+    },
+    "/deliveryLogs/{logId}": {
+      "schema": "DeliveryLog",
+      "description": "Server-owned email delivery audit logs for Resend, SMTP, and preflight dispatches (written only via Admin SDK)."
+    }
+  }
+}
